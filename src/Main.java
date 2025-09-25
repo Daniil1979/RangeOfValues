@@ -1,8 +1,9 @@
 import java.util.*;
+import java.util.concurrent.*;
 
 public class Main {
 
-    public static void main(String[] args) throws InterruptedException {
+    public static void main(String[] args) throws InterruptedException, ExecutionException {
         String[] texts = new String[25];
         for (int i = 0; i < texts.length; i++) {
             texts[i] = generateText("aab", 30_000);
@@ -10,16 +11,16 @@ public class Main {
 
         long startTs = System.currentTimeMillis(); // start time
 
-        List<Thread> threads = new ArrayList<>();
+        ExecutorService executor = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors());
+
+        List<Future<Integer>> futures = new ArrayList<>();
 
         for (String text : texts) {
-            Thread thread = new Thread(() -> {
+            Callable<Integer> task = () -> {
                 int maxSize = 0;
                 for (int i = 0; i < text.length(); i++) {
                     for (int j = 0; j < text.length(); j++) {
-                        if (i >= j) {
-                            continue;
-                        }
+                        if (i >= j) continue;
                         boolean bFound = false;
                         for (int k = i; k < j; k++) {
                             if (text.charAt(k) == 'b') {
@@ -33,17 +34,25 @@ public class Main {
                     }
                 }
                 System.out.println(text.substring(0, 100) + " -> " + maxSize);
-            });
-            threads.add(thread);
-            thread.start();
+                return maxSize;
+            };
+            Future<Integer> future = executor.submit(task);
+            futures.add(future);
         }
 
-        for (Thread thread : threads) {
-            thread.join();
+        int globalMax = 0;
+        for (Future<Integer> future : futures) {
+            int result = future.get();
+            if (result > globalMax) {
+                globalMax = result;
+            }
         }
+
+        executor.shutdown();
 
         long endTs = System.currentTimeMillis(); // end time
-        
+
+        System.out.println("Максимальный интервал из 'a' среди всех строк: " + globalMax);
         System.out.println("Time: " + (endTs - startTs) + "ms");
     }
 
